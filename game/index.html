@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ashen Banner — Turn-Based Tactics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23241a10'/%3E%3Cpath d='M4 14V2h8l-2.5 3L12 8H4' fill='%23f5c86b'/%3E%3C/svg%3E">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#14100d;color:#f2e8d5;font-family:Georgia,'Times New Roman',serif;min-height:100vh;
+    background-image:radial-gradient(900px 500px at 30% -10%,#3a2a1a 0%,transparent 60%),radial-gradient(700px 500px at 90% 110%,#2a1f2e 0%,transparent 60%)}
+  header{display:flex;align-items:center;gap:18px;padding:10px 18px 6px}
+  h1{font-size:30px;letter-spacing:3px;color:#f5c86b;text-shadow:0 2px 0 #5a3410,0 0 24px rgba(245,180,60,.35)}
+  .tag{font-size:13px;color:#cdbb96;letter-spacing:1px}
+  #phase{margin-left:auto;font-size:19px;font-weight:bold;padding:7px 16px;border:2px solid #f5c86b;border-radius:10px;background:#241a10;color:#ffd98a;white-space:nowrap}
+  #wrap{display:flex;gap:14px;padding:6px 18px 14px;align-items:flex-start}
+  #boardBox{position:relative;flex:0 0 auto;border:3px solid #6b4c22;border-radius:12px;box-shadow:0 14px 44px rgba(0,0,0,.65),inset 0 0 0 2px #20160c;overflow:hidden;background:#1c1712}
+  canvas{display:block;cursor:pointer}
+  aside{flex:1 1 auto;min-width:300px;max-width:380px;display:flex;flex-direction:column;gap:10px}
+  .panel{background:linear-gradient(180deg,#2b2013,#211810);border:2px solid #6b4c22;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .panel h2{font-size:14px;letter-spacing:2px;color:#f5c86b;margin-bottom:7px;text-transform:uppercase}
+  #order{display:flex;gap:5px;flex-wrap:wrap}
+  .chip{font-size:12.5px;padding:4px 8px;border-radius:14px;border:1.5px solid #8a6a35;background:#171008;color:#e8d9b8;white-space:nowrap}
+  .chip.foe{border-color:#a03a30;color:#f0b8ae}
+  .chip.done{opacity:.38;text-decoration:line-through}
+  .chip.active{outline:2px solid #ffd98a;background:#4a3312;color:#fff}
+  #unitCard{font-size:15px;line-height:1.45;min-height:118px}
+  #unitCard .name{font-size:21px;font-weight:bold}
+  .hpbar{height:13px;background:#120c06;border:1px solid #8a6a35;border-radius:7px;overflow:hidden;margin:5px 0}
+  .hpbar i{display:block;height:100%;background:linear-gradient(90deg,#57c256,#a8e063)}
+  .hpbar.foe i{background:linear-gradient(90deg,#c23b2e,#f08a4b)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;font-size:14px;color:#e8d9b8}
+  #preview{font-size:15px;line-height:1.5;min-height:74px}
+  #preview b{color:#ffd98a}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  button{font-family:inherit;font-size:15.5px;font-weight:bold;padding:9px 14px;border-radius:10px;border:2px solid #8a6a35;
+    background:linear-gradient(180deg,#4a3312,#33220c);color:#ffd98a;cursor:pointer}
+  button:hover:not(:disabled){background:linear-gradient(180deg,#64451a,#45300f)}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:linear-gradient(180deg,#b5761e,#8a5510);color:#fff6df;border-color:#ffd98a}
+  #log{font-size:13.5px;line-height:1.5;height:92px;overflow-y:auto;color:#dcc9a0}
+  #log div{border-bottom:1px dotted rgba(200,160,90,.25);padding:2px 0}
+  #log .good{color:#a8e063}#log .bad{color:#f08a7a}#log .sys{color:#ffd98a}
+  .legend{font-size:13px;line-height:1.65;color:#cdbb96}
+  .sw{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid #0008}
+  #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,6,3,.62);z-index:5}
+  #overlay .card{text-align:center;background:linear-gradient(180deg,#33240f,#1e1408);border:3px solid #f5c86b;border-radius:16px;padding:28px 44px;box-shadow:0 20px 60px #000}
+  #overlay h2{font-size:44px;letter-spacing:4px;color:#ffd98a;margin-bottom:8px}
+  #overlay p{font-size:18px;line-height:1.6;color:#f2e8d5;margin-bottom:16px}
+  kbd{background:#171008;border:1px solid #8a6a35;border-bottom-width:3px;border-radius:5px;padding:0 6px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ASHEN BANNER</h1>
+  <div class="tag">Turn-based tactics · rout the Ashen Host or seize their banner</div>
+  <div id="phase">Turn 1 — Your move</div>
+</header>
+<div id="wrap">
+  <div id="boardBox">
+    <canvas id="cv" width="768" height="576"></canvas>
+    <div id="overlay"><div class="card">
+      <h2 id="ovTitle">VICTORY</h2>
+      <p id="ovText"></p>
+      <button class="primary" id="ovRestart">Play again</button>
+    </div></div>
+  </div>
+  <aside>
+    <div class="panel"><h2>Turn order</h2><div id="order"></div></div>
+    <div class="panel"><h2>Selected unit</h2><div id="unitCard">Click one of your blue-banner units.</div></div>
+    <div class="panel"><h2>Combat forecast</h2><div id="preview">Hover an enemy in range to preview damage, hit chance and the counterattack.</div></div>
+    <div class="panel"><div class="btnrow">
+      <button id="btnSkill" disabled>Skill</button>
+      <button id="btnWait" disabled>Wait</button>
+      <button id="btnEnd" class="primary">End turn ⏎</button>
+      <button id="btnRestart">Restart</button>
+    </div></div>
+    <div class="panel"><h2>Battle log</h2><div id="log"></div></div>
+    <div class="panel legend">
+      <span class="sw" style="background:#3f6b35"></span>Forest +2 DEF, −15% to be hit ·
+      <span class="sw" style="background:#9a7b4f"></span>Hill +1 DEF, +10% hit ·
+      <span class="sw" style="background:#2e5f8a"></span>River slow ·
+      <span class="sw" style="background:#6e6258"></span>Wall blocked ·
+      <span class="sw" style="background:#b5761e"></span>Banner: end a move there to win<br>
+      <kbd>WASD</kbd>/<kbd>←↑↓→</kbd> cursor · <kbd>Enter</kbd> confirm · <kbd>Esc</kbd> cancel ·
+      <kbd>Tab</kbd> next unit · <kbd>Space</kbd> end turn
+    </div>
+  </aside>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
